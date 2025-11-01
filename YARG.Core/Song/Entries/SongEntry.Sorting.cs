@@ -185,16 +185,31 @@ namespace YARG.Core.Song
             }
         }
 
-        private static readonly unsafe delegate*<SongCache, void>[] SORTERS =
-        {
-            &SortByTitle,    &SortByArtist, &SortByAlbum,       &SortByGenre,  &SortByYear,      &SortByCharter,
-            &SortByPlaylist, &SortBySource, &SortByArtistAlbum, &SortByLength, &SortByDateAdded, &SortByInstruments
-        };
+        #if UNITY_IOS || UNITY_ANDROID
+            private static readonly Action<SongCache>[] SORTERS =
+            {
+                SortByTitle,      SortByArtist, SortByAlbum,       SortByGenre,  SortByYear,       SortByCharter,
+                SortByPlaylist, SortBySource, SortByArtistAlbum, SortByLength, SortByDateAdded, SortByInstruments
+            };
+        #else
+                private static readonly unsafe delegate*<SongCache, void>[] SORTERS =
+                {
+                &SortByTitle,      &SortByArtist, &SortByAlbum,       &SortByGenre,  &SortByYear,       &SortByCharter,
+                &SortByPlaylist, &SortBySource, &SortByArtistAlbum, &SortByLength, &SortByDateAdded, &SortByInstruments
+            };
+        #endif
 
-        internal static unsafe void SortEntries(SongCache cache)
-        {
-            Parallel.For(0, SORTERS.Length, i => SORTERS[i](cache));
-        }
+        #if UNITY_IOS || UNITY_ANDROID
+            internal static void SortEntries(SongCache cache)
+            {
+                Parallel.For(0, SORTERS.Length, i => SORTERS[i](cache));
+            }
+        #else
+            internal static unsafe void SortEntries(SongCache cache)
+            {
+                Parallel.For(0, SORTERS.Length, i => SORTERS[i](cache));
+            }
+        #endif
 
         private static void SortByTitle(SongCache cache)
         {
@@ -450,11 +465,19 @@ namespace YARG.Core.Song
             });
         }
 
-        private static readonly unsafe delegate*<SongCache, Dictionary<SongEntry, CacheWriteIndices>, List<string>>[] COLLECTORS =
-        {
-            &CollectCacheTitles, &CollectCacheArtists,  &CollectCacheAlbums,    &CollectCacheGenres,
-            &CollectCacheYears,  &CollectCacheCharters, &CollectCachePlaylists, &CollectCacheSources,
-        };
+        #if UNITY_IOS || UNITY_ANDROID
+            private static readonly Func<SongCache, Dictionary<SongEntry, CacheWriteIndices>, List<string>>[] COLLECTORS =
+            {
+                CollectCacheTitles, CollectCacheArtists,  CollectCacheAlbums,   CollectCacheGenres,
+                CollectCacheYears,  CollectCacheCharters, CollectCachePlaylists, CollectCacheSources,
+            };
+        #else
+                private static readonly unsafe delegate*<SongCache, Dictionary<SongEntry, CacheWriteIndices>, List<string>>[] COLLECTORS =
+                {
+                &CollectCacheTitles, &CollectCacheArtists,  &CollectCacheAlbums,   &CollectCacheGenres,
+                &CollectCacheYears,  &CollectCacheCharters, &CollectCachePlaylists, &CollectCacheSources,
+            };
+        #endif
 
         internal static void WriteCategoriesToCache(FileStream filestream, SongCache cache, Dictionary<SongEntry, CacheWriteIndices> nodes)
         {
@@ -469,10 +492,11 @@ namespace YARG.Core.Song
             var categories = new List<string>[CacheReadStrings.NUM_CATEGORIES];
             Parallel.For(0, CacheReadStrings.NUM_CATEGORIES, i =>
             {
-                unsafe
-                {
+                #if UNITY_IOS || UNITY_ANDROID
                     categories[i] = COLLECTORS[i](cache, nodes);
-                }
+                #else
+                    unsafe { categories[i] = COLLECTORS[i](cache, nodes); }
+                #endif
             });
 
             using MemoryStream ms = new();
